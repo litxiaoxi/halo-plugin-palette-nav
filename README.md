@@ -75,7 +75,7 @@ pnpm -C ui install
 
 图标字段支持控制台内直接上传图片/SVG 文件、从 Halo 附件库选择、填写图片地址或粘贴 SVG 代码，底层兼容三种存储形式：
 
-1. SVG 雪碧图引用（`<svg><use xlink:href="#pn-x"></use></svg>`，可用图标见 `palette-icons.js`；分类默认使用彩色 `pn-cat-*` logo，链接使用 `pn-*` 线条图标；旧版 6 个默认分类 id 会映射到对应分类 logo，其余 `lyicon-*`/`icon-*` 引用显示为通用链接图标）
+1. SVG 雪碧图引用（`<svg><use xlink:href="#pn-x"></use></svg>`，可用图标见 `palette-icons.js`；默认分类使用带微层次的彩色 `pn-cat-*` logo，默认链接与搜索引擎各用一枚自绘彩色实心徽标（`pn-<站点>`，颜色参照各站点品牌色，图形为原创隐喻），旧版通用 `pn-*` 线条图标保留并重绘供历史数据使用；旧版 6 个默认分类 id 会映射到对应分类 logo，其余 `lyicon-*`/`icon-*` 引用显示为通用链接图标）
 2. 完整 SVG 代码（渲染时转为 base64 data URL 图片，脚本不会执行）
 3. `http(s)://` 或站内 `/...` 图片地址（上传的文件会写入附件库）
 

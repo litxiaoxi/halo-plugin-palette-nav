@@ -22,6 +22,14 @@ const LEGACY_SPRITE_MAP = new Map<string, string>([
 
 let spritePromise: Promise<void> | null = null;
 
+/**
+ * Bump whenever `static/nav/vendor/palette-icons.js` changes. Halo serves the
+ * asset with `Cache-Control: max-age=31536000` and the URL is not hashed, so a
+ * browser holding the previous sprite resolves new `<use href="#pn-...">` ids
+ * to nothing and the console previews render blank tiles until a hard refresh.
+ */
+const SPRITE_VERSION = "2026-12-21-emblems";
+
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -217,7 +225,7 @@ function loadScript(src: string): Promise<void> {
 export function ensureIconSprite(): Promise<void> {
   if (!spritePromise) {
     const base = `${CONTEXT_PATH}/plugins/palette-nav/assets/nav/vendor`;
-    spritePromise = loadScript(`${base}/palette-icons.js`).catch(() => {
+    spritePromise = loadScript(`${base}/palette-icons.js?v=${SPRITE_VERSION}`).catch(() => {
       spritePromise = null;
     });
   }
@@ -225,4 +233,4 @@ export function ensureIconSprite(): Promise<void> {
 }
 
 export const DEFAULT_ICON_SVG =
-  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 5"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19"/></svg>';
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.2 13.2a4.6 4.6 0 0 0 6.5 0l2.2-2.2a4.6 4.6 0 0 0-6.5-6.5L11 5.9"/><path d="M13.8 10.8a4.6 4.6 0 0 0-6.5 0l-2.2 2.2a4.6 4.6 0 0 0 6.5 6.5l1.4-1.4"/></svg>';

@@ -6,7 +6,7 @@ Palette Nav 上网导航（以下简称「本项目」）的源码、图标与�
 
 | 资源 | 位置 | 来源与授权 |
 | --- | --- | --- |
-| 图标雪碧图 | `src/main/resources/static/nav/vendor/palette-icons.js` | 本项目自绘的 24×24 线条图标，随本项目以 MIT 许可证分发。 |
+| 图标雪碧图 | `src/main/resources/static/nav/vendor/palette-icons.js` | 本项目自绘的 24×24 图标：默认链接与搜索引擎的彩色实心徽标、分类彩色 logo 与通用线条图标。配色参照各站点常用品牌色，图形均为原创，未描摹或复用任何第三方 logo / 图标集，随本项目以 MIT 许可证分发。 |
 | 默认导航数据图标 | `src/main/resources/data/nav-defaults.json` | 引用上述自制雪碧图，不含第三方图标图形。 |
 | 背景图 | `src/main/resources/static/nav/img/background.jpg` | 本项目自制或已取得授权。 |
 | 默认 LOGO / 默认图标 | `src/main/resources/static/nav/img/logo-default.png`、`default-icon.png` | 本项目自制或已取得授权。 |
