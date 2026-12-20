@@ -9,8 +9,8 @@ import lombok.Data;
  * Bundled default navigation content.
  *
  * <p>This is the on-disk format of {@code data/nav-defaults.json}, generated from a
- * running instance by {@code tools/export-nav-defaults.py}. Visit statistics are
- * intentionally not part of this document.</p>
+ * running instance during development. Visit statistics are intentionally not part
+ * of this document.</p>
  */
 @Data
 @Schema(name = "NavDefaultData", description = "Bundled Palette Nav default content.")

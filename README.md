@@ -63,10 +63,6 @@ pnpm -C ui install
 
 产物：`build/libs/palette-nav-<version>.jar`，可直接在 Halo 控制台「插件 → 安装」上传。
 
-### 本地 8095 调试
-
-`halo { port = 8095 }` 写入 `build.gradle`，有 Docker 环境时可直接使用 `./gradlew haloServer` 启动本地实例。首次访问 `http://localhost:8095/system/setup` 完成初始化，然后登录控制台在「插件」中启用 `Palette Nav 上网导航`，即可访问 `/nav` 与 `/console/palette-nav`。
-
 ## 插件设置
 
 设置已合并到控制台 `/console/palette-nav` 的「设置」页签。插件不声明 Halo Setting，因此插件详情页没有设置入口，插件列表的「重置配置」也不会出现。没有保存过设置的新实例会使用内置默认值（站点名称、描述、关键词、品牌文字、紫色主题等）。共五组设置：
