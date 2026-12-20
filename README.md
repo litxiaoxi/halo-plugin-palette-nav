@@ -63,29 +63,9 @@ pnpm -C ui install
 
 产物：`build/libs/palette-nav-<version>.jar`，可直接在 Halo 控制台「插件 → 安装」上传。
 
-### 本地 8095 调试（无 Docker）
+### 本地 8095 调试
 
-1. 复制 `halo.jar` 到 `.tools/halo/`（本机可从相邻项目复制 Halo 2.27.2）。
-2. 复制 `scripts/application.example.yaml` 到 `.tools/halo/application.yaml`，把其中 `D:/path/to/...` 改成当前项目绝对路径。配置已固定端口 `8095`、H2 文件库与开发模式。
-3. 准备运行时资源：
-
-   ```bash
-   ./gradlew classes
-   ```
-
-4. 启动 Halo：
-
-   ```bash
-   ./scripts/dev.sh
-   ```
-
-   脚本会校验 JDK 21（可用 `HALO_JAVA_HOME=/path/to/jdk-21` 指定），并在 Halo 就绪后通过本地 basic auth 自动启用 `palette-nav` 插件。若当前 `JAVA_HOME` 不是 21，请设置 `HALO_JAVA_HOME`。Windows 也可用 `scripts\dev.bat`（该脚本不会自动启用插件）。
-
-5. 首次访问 `http://localhost:8095/system/setup` 完成初始化（本地示例：`admin` / `admin123`）。
-6. 使用 `scripts/dev.sh` 时插件会自动启用；用 `dev.bat` 或其他方式启动时，登录控制台在「插件」中启用 `Palette Nav 上网导航`，然后访问 `/nav`。
-7. 进入 `/console/palette-nav`，添加分类、链接、搜索引擎与快捷导航。
-
-`halo { port = 8095 }` 同时写入 `build.gradle`，有 Docker 环境时可直接使用 `./gradlew haloServer`。
+`halo { port = 8095 }` 写入 `build.gradle`，有 Docker 环境时可直接使用 `./gradlew haloServer` 启动本地实例。首次访问 `http://localhost:8095/system/setup` 完成初始化，然后登录控制台在「插件」中启用 `Palette Nav 上网导航`，即可访问 `/nav` 与 `/console/palette-nav`。
 
 ## 插件设置
 
@@ -161,7 +141,6 @@ src/main/java/cn/litx/palettenav/   后端
 src/main/resources/templates/       前台 Thymeleaf 模板
 src/main/resources/static/nav/      前台静态资源
 ui/                                 控制台 ESM 前端
-tools/                              开发期数据转换与测试脚本
 src/main/resources/data/            内置默认导航数据（nav-defaults.json）
 docs/screenshots/                   README 截图
 ```
