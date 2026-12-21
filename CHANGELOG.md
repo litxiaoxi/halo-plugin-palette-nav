@@ -2,8 +2,9 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## 未发布
+## 1.2.0 - 2026-12-21
 
+- 控制台：适配 Halo 2.28 暗色主题。宿主组件样式改用 `--ui-color-*` / `--ui-shadow-*` / `--ui-radius-*` 令牌并保留 Halo 2.27 的 `--colors-*` 与亮色回退；仪表盘图表颜色经 canvas 归一为 `rgb()/rgba()` 交给 ECharts，切换明暗主题时自动重绘并适配提示框、坐标轴与图例。
 - 新增可选 MCP 工具（Halo MCP Server `>=1.3.0 & <2.0.0`，需 Halo >= 2.28.0）：通过 `McpToolProvider` 贡献 23 个工具，Agent 可读取与分组更新导航设置（`get_nav_settings`、`update_nav_settings_group`，支持版本校验与 `null` 恢复默认值）、管理分类/链接/搜索引擎/快捷导航的增删改查、批量移动复制与整表重排、抓取链接元信息并把图标转存附件，以及读取仪表盘统计。更新/删除/移动/重排均校验 `expectedVersion`（批量操作用 `expectedVersions`），底层并发写入冲突也返回 `VERSION_CONFLICT`；移动会跳过已在目标分类的链接，移动/复制/重排中途失败时尽力回滚。未安装 MCP Server 时插件照常启用，API 仅编译期依赖不打入 JAR。
 - 内部：新增 `NavManageService` 承载导航数据的服务端校验、`nextSort` 追加、版本冲突、跳过与批量回滚、重排规则；`NavSettingsService` 新增按分组 JSON Merge Patch 更新能力（拒绝已废弃的背景字段），新增 `NavConflictException`。新增设置与数据管理单元测试及 `PaletteNavMcpToolProviderTest`。
 - 视觉：重做全部初始导航图标。72 个默认链接与 8 个搜索引擎各自使用一枚自绘的 24×24 彩色实心徽标（`pn-<站点>`，配色参照各站点常用品牌色，图形为原创隐喻，不复制官方 logo 或第三方图标集）；6 个分类 `pn-cat-*` logo 重绘并增加半透明高光/暗部层次；旧版通用 `pn-*` 线条图标重绘后保留，已有数据里的 `#pn-video` 等引用继续可渲染。雪碧图不再使用 `iconfont` 或任何第三方图形。
