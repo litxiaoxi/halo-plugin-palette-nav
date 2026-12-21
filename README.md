@@ -48,7 +48,7 @@
 
 ## 环境要求
 
-- Halo **>= 2.27.0**（MCP 工具需要 Halo >= 2.28.0 并安装 MCP Server 插件 1.3.0 及以上版本）
+- Halo **>= 2.27.0**（MCP 工具需安装 Halo MCP Server 插件 1.3.0 及以上版本；MCP Server 1.5.0 起自身要求 Halo >= 2.28.0，Halo 2.27.x 可搭配 1.3.x / 1.4.x）
 - JDK 21
 - Node.js >= 22.12、pnpm 10
 
@@ -101,7 +101,7 @@ GET /apis/api.palette-nav.halo.run/v1alpha1/nav
 
 ## MCP 工具（可选）
 
-插件通过 Halo 官方 [MCP Server](https://github.com/halo-dev/plugin-mcp-server) 的 `McpToolProvider` 扩展点贡献工具。`mcp-server` 是可选插件依赖（`>=1.3.0 & <2.0.0`）：未安装 MCP Server 时本插件照常安装与启用；安装并启用 MCP Server 后，工具会自动出现在「工具 → MCP 服务」的工具目录中。新贡献的工具不会自动加入已有访问密钥，需要在「MCP 服务」中新建密钥或为密钥勾选所需工具。
+插件通过 Halo 官方 [MCP Server](https://github.com/halo-dev/plugin-mcp-server) 的 `McpToolProvider` 扩展点贡献工具。`mcp-server` 是可选插件依赖（`>=1.3.0 & <2.0.0`）：未安装 MCP Server 时本插件照常安装与启用；安装并启用 MCP Server 后，工具会自动出现在「工具 → MCP 服务」的工具目录中。新贡献的工具不会自动加入已有访问密钥，需要在「MCP 服务」中新建密钥或为密钥勾选所需工具。注意 MCP Server 1.5.0 起将自身最低要求提升到 Halo 2.28.0，Halo 2.27.x 上请安装 1.3.x / 1.4.x。
 
 MCP 协议名为 `palette-nav__<本地工具名>`，共 23 个工具，分三个分类：
 
