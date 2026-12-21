@@ -1,27 +1,50 @@
 /*
  * Console styles for Palette Nav.
  *
- * Layout and typography deliberately mirror Halo 2.27's own console:
- * - colors come from the host tokens injected by @halo-dev/components
- * - radius comes from --borderRadius-base
+ * Layout and typography deliberately mirror Halo's own console:
+ * - Halo 2.28 exposes theme-aware `--ui-color-*`, `--ui-shadow-*` and
+ *   `--ui-radius-*` tokens and switches `[data-theme=light|dark]` on <html>;
+ *   every custom color below maps to those tokens, with Halo 2.27's
+ *   `--colors-*` / `--borderRadius-base` tokens and light values as fallbacks.
+ * - never hardcode light-only backgrounds or text colors outside `--pn-*`
  * - list rows, cards, empty states and alerts are provided by the component
  *   library, so this file only covers layout and the custom icon picker.
  */
 
 :root {
-  --pn-primary: rgb(var(--colors-primary, 76 203 160));
-  --pn-primary-soft: rgb(var(--colors-primary, 76 203 160) / 10%);
-  --pn-primary-tint: rgb(var(--colors-primary, 76 203 160) / 6%);
-  --pn-primary-border: rgb(var(--colors-primary, 76 203 160) / 16%);
-  --pn-danger: rgb(var(--colors-danger, 215 29 29));
-  --pn-radius: var(--borderRadius-base, 4px);
-  --pn-border: #eaecf0;
-  --pn-border-strong: #d9d9d9;
-  --pn-bg: #fff;
-  --pn-bg-soft: #f9fafb;
-  --pn-text: #111827;
-  --pn-text-soft: #6b7280;
-  --pn-text-muted: #9ca3af;
+  --pn-primary: var(--ui-color-primary, rgb(var(--colors-primary, 76 203 160)));
+  --pn-primary-soft: var(
+    --ui-color-primary-soft,
+    rgb(var(--colors-primary, 76 203 160) / 10%)
+  );
+  --pn-primary-tint: color-mix(in srgb, var(--pn-primary) 6%, transparent);
+  --pn-primary-border: color-mix(in srgb, var(--pn-primary) 16%, transparent);
+  --pn-danger: var(--ui-color-danger, rgb(var(--colors-danger, 215 29 29)));
+  --pn-radius: var(--ui-radius-md, var(--borderRadius-base, 4px));
+  --pn-border: var(--ui-color-border, #eaecf0);
+  --pn-border-strong: var(--ui-color-border-strong, #d9d9d9);
+  --pn-input-border: var(
+    --ui-color-input,
+    var(--ui-color-border-strong, #d9d9d9)
+  );
+  --pn-bg: var(--ui-color-surface, #fff);
+  --pn-bg-soft: var(--ui-color-surface-subtle, #f9fafb);
+  --pn-bg-hover: var(--ui-color-surface-hover, #f3f4f6);
+  --pn-bg-pressed: var(--ui-color-surface-pressed, #e5e7eb);
+  --pn-text: var(--ui-color-foreground, #111827);
+  --pn-text-soft: var(--ui-color-foreground-muted, #6b7280);
+  --pn-text-muted: var(--ui-color-foreground-subtle, #9ca3af);
+  --pn-overlay: var(--ui-color-overlay, rgb(17 24 39 / 55%));
+  --pn-shadow-sm: var(--ui-shadow-xs, 0 1px 3px rgb(15 23 42 / 4%));
+  --pn-shadow-hover: var(
+    --ui-shadow-lg,
+    0 8px 20px rgb(15 23 42 / 8%)
+  );
+  --pn-shadow-float: var(
+    --ui-shadow-lg,
+    0 12px 24px -8px rgb(16 24 40 / 22%),
+    0 4px 10px -6px rgb(16 24 40 / 14%)
+  );
 }
 
 /* ============ 页面骨架 ============ */
@@ -93,14 +116,14 @@
   border: 0;
   border-radius: var(--pn-radius);
   background: transparent;
-  color: #4b5563;
+  color: var(--pn-text-soft);
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .pn-refresh:hover {
-  background: #e5e7eb;
-  color: #111827;
+  background: var(--pn-bg-pressed);
+  color: var(--pn-text);
 }
 
 .pn-refresh:focus-visible {
@@ -197,8 +220,8 @@
   width: 14px;
   align-items: center;
   justify-content: center;
-  background: #f3f4f6;
-  color: #6b7280;
+  background: var(--pn-bg-hover);
+  color: var(--pn-text-soft);
   cursor: move;
   touch-action: none;
   transition: background-color 0.15s ease, color 0.15s ease;
@@ -209,7 +232,7 @@
 }
 
 .pn-drag-handle:hover {
-  background: #e5e7eb;
+  background: var(--pn-bg-pressed);
   color: var(--pn-text);
 }
 
@@ -228,8 +251,7 @@
   table-layout: fixed;
   background: var(--pn-bg);
   border-radius: var(--pn-radius);
-  box-shadow: 0 0 0 1px var(--pn-border), 0 12px 24px -8px rgb(16 24 40 / 22%),
-    0 4px 10px -6px rgb(16 24 40 / 14%);
+  box-shadow: 0 0 0 1px var(--pn-border), var(--pn-shadow-float);
   pointer-events: none;
   user-select: none;
   will-change: transform;
@@ -273,10 +295,12 @@ body.pn-dragging * {
   padding: 0;
 }
 
+/* Same treatment as Halo's own menu editor drag placeholder, driven by the
+   theme primary so it reads correctly in both light and dark schemes. */
 .pn-drop-placeholder {
   box-sizing: border-box;
-  background: #ddf2f9;
-  border: 1px dashed #00d9ff;
+  background: color-mix(in srgb, var(--pn-primary) 12%, transparent);
+  border: 1px dashed var(--pn-primary);
 }
 
 /* Dropping across a category boundary would break the group ordering. */
@@ -285,7 +309,7 @@ body.pn-dragging * {
 }
 
 .entity-wrapper.pn-drop-blocked > td {
-  background: rgb(var(--colors-danger, 215 29 29) / 6%);
+  background: color-mix(in srgb, var(--pn-danger) 6%, transparent);
 }
 
 @media (max-width: 1023px) {
@@ -331,7 +355,7 @@ body.pn-dragging * {
 }
 
 .pn-edit-icon:hover .pn-icon-tile {
-  background: #f3f4f6;
+  background: var(--pn-bg-hover);
 }
 
 .pn-edit-icon:focus-visible {
@@ -400,7 +424,7 @@ body.pn-dragging * {
   width: 100%;
   box-sizing: border-box;
   min-height: 90px;
-  border: 1px solid var(--pn-border-strong);
+  border: 1px solid var(--pn-input-border);
   border-radius: var(--pn-radius);
   background: var(--pn-bg);
   color: var(--pn-text);
@@ -459,7 +483,7 @@ body.pn-dragging * {
   height: 100%;
   padding: 0 12px;
   border: 0;
-  border-left: 1px solid var(--pn-border-strong);
+  border-left: 1px solid var(--pn-input-border);
   background: var(--pn-bg);
   color: var(--pn-primary);
   font-size: 13px;
@@ -535,7 +559,7 @@ body.pn-dragging * {
   z-index: 1;
   padding: 0 6px;
   border-radius: 999px;
-  background: rgb(17 24 39 / 62%);
+  background: var(--pn-overlay);
   color: #fff;
   font-size: 11px;
   line-height: 18px;
@@ -650,7 +674,7 @@ body.pn-dragging * {
   align-items: center;
   justify-content: center;
   border-radius: var(--pn-radius);
-  background: rgba(17, 24, 39, 0.55);
+  background: var(--pn-overlay);
   color: #fff;
   font-size: 12px;
 }
@@ -918,7 +942,7 @@ body.pn-dragging * {
     transparent 78%
   );
   color: var(--pn-text);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--pn-shadow-sm);
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease;
@@ -929,7 +953,7 @@ body.pn-dragging * {
 @media (hover: hover) and (pointer: fine) {
   .pn-stat-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    box-shadow: var(--pn-shadow-hover);
   }
 }
 

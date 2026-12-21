@@ -38,9 +38,18 @@ let lastDaily: NavDailyVisit[] | null = null;
 let lastLabels: string[] | null = null;
 let uvNarrow = false;
 let pvNarrow = false;
+let themeObserver: MutationObserver | null = null;
+let themeRefreshFrame = 0;
+let probeContext: CanvasRenderingContext2D | null = null;
 
 /** Below this container width charts use tighter type and margins. */
 const NARROW_CHART_WIDTH = 420;
+
+const FALLBACK_PRIMARY: [number, number, number] = [76, 203, 160];
+const FALLBACK_TEXT: [number, number, number] = [17, 24, 39];
+const FALLBACK_TEXT_MUTED: [number, number, number] = [156, 163, 175];
+const FALLBACK_BORDER: [number, number, number] = [234, 236, 240];
+const FALLBACK_SURFACE: [number, number, number] = [255, 255, 255];
 
 const numberFormat = new Intl.NumberFormat("zh-CN");
 
@@ -52,36 +61,94 @@ const hasVisitData = computed(() => totalPv.value > 0);
 const uvCapped = computed(() => todayUv.value >= DAILY_UV_LIMIT);
 
 /**
- * Charts are the one place ECharts needs concrete colors, so read Halo's host tokens
- * at render time instead of hardcoding a second palette next to `--pn-*`.
+ * Charts are the one place ECharts needs concrete colors, so read the `--pn-*`
+ * layer (backed by Halo 2.28's theme tokens) at render time instead of
+ * hardcoding a second palette.
  */
-function cssVar(name: string, fallback: string): string {
-  const value = getComputedStyle(document.documentElement)
+function cssVar(name: string): string {
+  return getComputedStyle(document.documentElement)
     .getPropertyValue(name)
     .trim();
-  return value || fallback;
+}
+
+/**
+ * zrender (ECharts' renderer) only parses legacy comma-separated rgb()/rgba();
+ * Halo 2.28 exposes its colors as oklch()/color-mix() values. Normalize any CSS
+ * color through a 1x1 canvas into sRGB bytes so hover emphasis, axes and
+ * tooltips keep working under every UI theme and custom preset.
+ */
+function colorChannels(
+  name: string,
+  fallback: [number, number, number]
+): [number, number, number] {
+  const value = cssVar(name);
+  if (!value) {
+    return fallback;
+  }
+  if (
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    !CSS.supports("color", value)
+  ) {
+    return fallback;
+  }
+  if (!probeContext) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    probeContext = canvas.getContext("2d", { willReadFrequently: true });
+  }
+  if (!probeContext) {
+    return fallback;
+  }
+  const sentinel = "#010203";
+  probeContext.fillStyle = sentinel;
+  probeContext.fillStyle = value;
+  if (probeContext.fillStyle === sentinel && value.toLowerCase() !== sentinel) {
+    return fallback;
+  }
+  probeContext.clearRect(0, 0, 1, 1);
+  probeContext.fillRect(0, 0, 1, 1);
+  const data = probeContext.getImageData(0, 0, 1, 1).data;
+  const r = data[0];
+  const g = data[1];
+  const b = data[2];
+  const a = data[3];
+  if (r === undefined || g === undefined || b === undefined || !a) {
+    return fallback;
+  }
+  return [r, g, b];
+}
+
+function cssColor(
+  name: string,
+  fallback: [number, number, number],
+  alpha = 1
+): string {
+  const [r, g, b] = colorChannels(name, fallback);
+  return alpha === 1
+    ? `rgb(${r}, ${g}, ${b})`
+    : `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 function primaryColor(alpha?: number): string {
-  // Halo injects `--colors-primary` as space-separated channels ("76 203 160").
-  // Canvas accepts the CSS Color 4 form `rgb(76 203 160 / .55)` for the initial
-  // paint, but zrender (ECharts' renderer) only parses comma-separated
-  // rgb()/rgba() — on hover it recomputes the emphasis color, fails to parse,
-  // and drops the hovered series. Always hand ECharts a legacy comma form.
-  const channels = cssVar("--colors-primary", "76 203 160")
-    .split(/[\s,]+/)
-    .filter(Boolean);
-  const [r, g, b] =
-    channels.length === 3 ? channels : ["76", "203", "160"];
-  return alpha === undefined ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  return cssColor("--pn-primary", FALLBACK_PRIMARY, alpha);
 }
 
 function mutedTextColor(): string {
-  return cssVar("--pn-text-muted", "#9ca3af");
+  return cssColor("--pn-text-muted", FALLBACK_TEXT_MUTED);
 }
 
 function borderColor(): string {
-  return cssVar("--pn-border", "#eaecf0");
+  return cssColor("--pn-border", FALLBACK_BORDER);
+}
+
+function foregroundColor(): string {
+  return cssColor("--pn-text", FALLBACK_TEXT);
+}
+
+function elevatedSurfaceColor(): string {
+  return cssColor("--ui-color-surface-elevated", FALLBACK_SURFACE);
 }
 
 function formatCount(value: number): string {
@@ -123,7 +190,26 @@ function tooltipOption(axisPointerType?: "shadow") {
     // VCard's `.card-body` is overflow:hidden, so keep the tooltip inside the
     // chart box instead of letting a wide tooltip spill into the clipped edge.
     confine: true,
-    ...(axisPointerType ? { axisPointer: { type: axisPointerType } } : {}),
+    backgroundColor: elevatedSurfaceColor(),
+    borderColor: borderColor(),
+    borderWidth: 1,
+    textStyle: { color: foregroundColor() },
+    extraCssText:
+      "border-radius: var(--pn-radius); box-shadow: var(--pn-shadow-hover);",
+    ...(axisPointerType === "shadow"
+      ? {
+          axisPointer: {
+            type: axisPointerType,
+            shadowStyle: {
+              color: cssColor("--pn-text", FALLBACK_TEXT, 0.06),
+            },
+          },
+        }
+      : {
+          axisPointer: {
+            lineStyle: { color: borderColor() },
+          },
+        }),
     valueFormatter: (value: unknown) =>
       typeof value === "number" ? numberFormat.format(value) : String(value ?? ""),
   };
@@ -138,6 +224,7 @@ function legendOption(data: string[], narrow = false) {
     itemHeight: narrow ? 7 : 8,
     itemGap: narrow ? 6 : 8,
     textStyle: { color: mutedTextColor(), fontSize: narrow ? 11 : 12 },
+    inactiveColor: mutedTextColor(),
     data,
   };
 }
@@ -292,6 +379,21 @@ async function renderCharts() {
   pvChart?.setOption(pvOption(daily, labels, pvNarrow), true);
 }
 
+/** Rebuild chart options with the new tokens after Halo switches light/dark. */
+function scheduleChartThemeRefresh() {
+  if (disposed || themeRefreshFrame) {
+    return;
+  }
+  themeRefreshFrame = window.requestAnimationFrame(() => {
+    themeRefreshFrame = 0;
+    if (disposed || !lastDaily || !lastLabels) {
+      return;
+    }
+    uvChart?.setOption(uvOption(lastDaily, lastLabels, uvNarrow), true);
+    pvChart?.setOption(pvOption(lastDaily, lastLabels, pvNarrow), true);
+  });
+}
+
 async function load() {
   const token = ++loadToken;
   loading.value = true;
@@ -326,16 +428,38 @@ async function load() {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  // Halo 2.28 applies the active UI theme by toggling data-theme (and inline
+  // --ui-* custom properties) on <html>; keep ECharts canvas colors in sync.
+  themeObserver = new MutationObserver(scheduleChartThemeRefresh);
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: [
+      "data-theme",
+      "data-theme-preset",
+      "data-ui-theme",
+      "style",
+      "class",
+    ],
+  });
+  load();
+});
 
 onBeforeUnmount(() => {
   disposed = true;
+  if (themeRefreshFrame) {
+    window.cancelAnimationFrame(themeRefreshFrame);
+    themeRefreshFrame = 0;
+  }
+  themeObserver?.disconnect();
+  themeObserver = null;
   resizeObserver?.disconnect();
   resizeObserver = null;
   uvChart?.dispose();
   pvChart?.dispose();
   uvChart = null;
   pvChart = null;
+  probeContext = null;
 });
 </script>
 
