@@ -28,7 +28,7 @@ let spritePromise: Promise<void> | null = null;
  * browser holding the previous sprite resolves new `<use href="#pn-...">` ids
  * to nothing and the console previews render blank tiles until a hard refresh.
  */
-const SPRITE_VERSION = "2026-12-21-emblems";
+const SPRITE_VERSION = "2026-12-21-baidu-paw";
 
 export function escapeHtml(value: string): string {
   return value

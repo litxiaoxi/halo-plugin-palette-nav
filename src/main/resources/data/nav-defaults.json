@@ -460,22 +460,6 @@
           "visible": true
         },
         {
-          "name": "link-c4-11",
-          "displayName": "站长工具",
-          "url": "http://tool.chinaz.com/",
-          "icon": "<svg class=\"icon\" aria-hidden=\"true\"><use xlink:href=\"#pn-webmaster\"></use></svg>",
-          "sort": 110,
-          "visible": true
-        },
-        {
-          "name": "link-c4-12",
-          "displayName": "在线Ping",
-          "url": "https://ping.chinaz.com/",
-          "icon": "<svg class=\"icon\" aria-hidden=\"true\"><use xlink:href=\"#pn-ping\"></use></svg>",
-          "sort": 120,
-          "visible": true
-        },
-        {
           "name": "link-c4-13",
           "displayName": "ICP备案查询",
           "url": "https://icp.chinaz.com/",
