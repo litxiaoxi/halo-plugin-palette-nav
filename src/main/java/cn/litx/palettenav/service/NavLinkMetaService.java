@@ -55,6 +55,13 @@ public class NavLinkMetaService {
 
     private static final int MAX_REDIRECTS = 3;
     private static final int MAX_BYTES = 512 * 1024;
+    /**
+     * Icons get their own, larger budget. Many sites point {@code <link rel="icon">} at
+     * a full-size logo (litx.cn serves a ~700 KB PNG); the page cap would truncate it
+     * and the magic-byte check would then discard the icon, so 获取 silently fell back
+     * to the remote URL instead of storing an attachment.
+     */
+    static final int MAX_ICON_BYTES = 2 * 1024 * 1024;
     private static final int MAX_HEADER_BYTES = 16 * 1024;
     private static final int MAX_NAME_CODE_POINTS = 60;
     private static final int CONNECT_TIMEOUT_MS = 4000;
@@ -193,9 +200,9 @@ public class NavLinkMetaService {
     /* ----------------------------- HTTP ----------------------------- */
 
     private Mono<PageMeta> fetchPage(URI uri, List<InetAddress> addresses, int redirectsLeft) {
-        return fetch(uri, addresses, redirectsLeft, HTML_ACCEPT, "Metadata",
+        return fetch(uri, addresses, redirectsLeft, HTML_ACCEPT, MAX_BYTES, "Metadata",
             (finalUri, response) -> {
-                var bytes = decode(response);
+                var bytes = decode(response, MAX_BYTES);
                 if (!looksLikeHtml(response.contentType(), bytes)) {
                     return null;
                 }
@@ -207,12 +214,12 @@ public class NavLinkMetaService {
 
     private Mono<FetchedAsset> fetchIconAsset(URI uri, List<InetAddress> addresses,
         int redirectsLeft) {
-        return fetch(uri, addresses, redirectsLeft, ICON_ACCEPT, "Icon",
+        return fetch(uri, addresses, redirectsLeft, ICON_ACCEPT, MAX_ICON_BYTES, "Icon",
             (ignored, response) -> {
-            var bytes = decode(response);
-            // readCapped() silently truncates at MAX_BYTES; a truncated image would
-            // still carry a valid signature, so reject a body that reached the cap.
-            if (bytes.length == 0 || bytes.length >= MAX_BYTES) {
+            var bytes = decode(response, MAX_ICON_BYTES);
+            // readCapped() silently truncates at the body limit; a truncated image
+            // would still carry a valid signature, so reject a body that reached it.
+            if (!isUsableIconBody(bytes, MAX_ICON_BYTES)) {
                 return null;
             }
             return describeAsset(bytes);
@@ -225,8 +232,8 @@ public class NavLinkMetaService {
      * one of them. A {@code null} or empty result means "nothing usable was fetched".
      */
     private <T> Mono<T> fetch(URI uri, List<InetAddress> addresses, int redirectsLeft,
-        String accept, String label, ResponseDecoder<T> decoder) {
-        return Mono.fromCallable(() -> request(uri, addresses, accept))
+        String accept, int maxBytes, String label, ResponseDecoder<T> decoder) {
+        return Mono.fromCallable(() -> request(uri, addresses, accept, maxBytes))
             .subscribeOn(Schedulers.boundedElastic())
             .flatMap(response -> {
                 if (isRedirect(response.status())) {
@@ -239,7 +246,7 @@ public class NavLinkMetaService {
                     // address.
                     return resolveTarget(next)
                         .flatMap(nextAddresses -> fetch(next, nextAddresses,
-                            redirectsLeft - 1, accept, label, decoder))
+                            redirectsLeft - 1, accept, maxBytes, label, decoder))
                         .onErrorResume(IllegalArgumentException.class,
                             error -> Mono.empty());
                 }
@@ -287,8 +294,8 @@ public class NavLinkMetaService {
         }
     }
 
-    private RawResponse request(URI uri, List<InetAddress> addresses, String accept)
-        throws IOException {
+    private RawResponse request(URI uri, List<InetAddress> addresses, String accept,
+        int maxBytes) throws IOException {
         var deadline = System.nanoTime() + REQUEST_TIMEOUT.toNanos();
         var scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         var https = "https".equals(scheme);
@@ -306,7 +313,8 @@ public class NavLinkMetaService {
             out.flush();
             var in = new BufferedInputStream(channel.getInputStream());
             var head = readHead(in, deadline);
-            var body = isRedirect(head.status()) ? new byte[0] : readBody(in, head, deadline);
+            var body = isRedirect(head.status()) ? new byte[0]
+                : readBody(in, head, deadline, maxBytes);
             return new RawResponse(
                 head.status(),
                 head.header("location"),
@@ -447,31 +455,32 @@ public class NavLinkMetaService {
         return new ResponseHead(status, headers);
     }
 
-    private static byte[] readBody(InputStream in, ResponseHead head, long deadline)
-        throws IOException {
+    private static byte[] readBody(InputStream in, ResponseHead head, long deadline,
+        int maxBytes) throws IOException {
         if (head.status() < 200 || head.status() == 204 || head.status() == 304) {
             return new byte[0];
         }
         if (head.header("transfer-encoding").toLowerCase(Locale.ROOT).contains("chunked")) {
-            return readChunked(in, deadline);
+            return readChunked(in, deadline, maxBytes);
         }
         var lengthValue = head.header("content-length");
         if (!lengthValue.isBlank()) {
             try {
                 var length = Long.parseLong(lengthValue.trim());
                 if (length >= 0) {
-                    return readCapped(in, (int) Math.min(length, MAX_BYTES), deadline);
+                    return readCapped(in, (int) Math.min(length, maxBytes), deadline);
                 }
             } catch (NumberFormatException ignored) {
                 // A malformed length falls through to reading until the connection ends.
             }
         }
-        return readCapped(in, MAX_BYTES, deadline);
+        return readCapped(in, maxBytes, deadline);
     }
 
-    private static byte[] readChunked(InputStream in, long deadline) throws IOException {
+    private static byte[] readChunked(InputStream in, long deadline, int maxBytes)
+        throws IOException {
         var output = new ByteArrayOutputStream(8192);
-        while (output.size() < MAX_BYTES) {
+        while (output.size() < maxBytes) {
             var line = readLine(in, deadline);
             var extension = line.indexOf(';');
             var hex = (extension >= 0 ? line.substring(0, extension) : line).trim();
@@ -484,7 +493,7 @@ public class NavLinkMetaService {
             if (size <= 0) {
                 break;
             }
-            var remaining = (int) Math.min(size, MAX_BYTES - output.size());
+            var remaining = (int) Math.min(size, maxBytes - output.size());
             var chunk = new byte[remaining];
             readFully(in, chunk, deadline);
             output.write(chunk, 0, remaining);
@@ -555,7 +564,7 @@ public class NavLinkMetaService {
         return (int) Math.max(1, Math.min(Integer.MAX_VALUE, remaining));
     }
 
-    private static byte[] decode(RawResponse response) throws IOException {
+    private static byte[] decode(RawResponse response, int maxBytes) throws IOException {
         var encoding = response.contentEncoding().toLowerCase(Locale.ROOT);
         var body = response.body();
         if (body.length == 0 || encoding.isBlank() || encoding.contains("identity")) {
@@ -563,11 +572,11 @@ public class NavLinkMetaService {
         }
         if (encoding.contains("gzip")) {
             return readCapped(new GZIPInputStream(new ByteArrayInputStream(body)),
-                MAX_BYTES, Long.MAX_VALUE);
+                maxBytes, Long.MAX_VALUE);
         }
         if (encoding.contains("deflate")) {
             return readCapped(new InflaterInputStream(new ByteArrayInputStream(body)),
-                MAX_BYTES, Long.MAX_VALUE);
+                maxBytes, Long.MAX_VALUE);
         }
         return body;
     }
@@ -943,6 +952,15 @@ public class NavLinkMetaService {
             return value == '<';
         }
         return false;
+    }
+
+    /**
+     * An icon body is usable only when it is non-empty and below the icon cap.
+     * {@code readCapped()} silently truncates at the cap, and a truncated image still
+     * carries a valid signature, so a body that reached the cap is discarded.
+     */
+    static boolean isUsableIconBody(byte[] bytes, int maxBytes) {
+        return bytes.length > 0 && bytes.length < maxBytes;
     }
 
     /**

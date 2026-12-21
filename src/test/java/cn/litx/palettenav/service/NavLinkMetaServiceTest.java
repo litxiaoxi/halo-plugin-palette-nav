@@ -275,6 +275,20 @@ class NavLinkMetaServiceTest {
     }
 
     @Test
+    void acceptsFullSizeLogosBelowTheIconBodyLimit() {
+        // litx.cn declares a ~700 KB PNG as its icon. The page cap (512 KB) used to
+        // truncate it, after which the magic-byte check discarded the icon and 获取
+        // fell back to the remote URL instead of storing an attachment.
+        assertTrue(NavLinkMetaService.isUsableIconBody(new byte[700 * 1024],
+            NavLinkMetaService.MAX_ICON_BYTES));
+        assertFalse(NavLinkMetaService.isUsableIconBody(new byte[0],
+            NavLinkMetaService.MAX_ICON_BYTES));
+        assertFalse(NavLinkMetaService.isUsableIconBody(
+            new byte[NavLinkMetaService.MAX_ICON_BYTES],
+            NavLinkMetaService.MAX_ICON_BYTES));
+    }
+
+    @Test
     void trimsAndTruncatesLongTitles() {
         var title = "标题".repeat(80);
         var html = "<title>" + title + "</title>";
