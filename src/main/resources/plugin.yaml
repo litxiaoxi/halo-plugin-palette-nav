@@ -5,6 +5,9 @@ metadata:
   name: palette-nav
 spec:
   requires: ">=2.27.0"
+  # 可选依赖：MCP Server 存在时贡献导航管理工具，不存在时插件仍可独立启动。
+  pluginDependencies:
+    mcp-server?: ">=1.3.0 & <2.0.0"
   author:
     name: Litx
     website: https://litx.cn

@@ -16,6 +16,7 @@
 - 响应式布局（8 / 6 / 4 / 3 列）
 - 控制台仪表盘：链接数量、今日/累计浏览量、近 7 天 PV/UV 走势（服务端采集，可在设置中关闭）
 - 内置默认导航数据：在没有任何导航数据的新实例上首次启用时自动导入分组、链接、搜索引擎与快捷导航；之后用户的修改和删除不会被恢复。默认数据不含访问统计
+- 可选 MCP 工具：安装 Halo MCP Server 插件后，AI Agent 可通过 MCP 管理导航设置与四类导航数据
 
 ## 截图
 
@@ -47,7 +48,7 @@
 
 ## 环境要求
 
-- Halo **>= 2.27.0**
+- Halo **>= 2.27.0**（MCP 工具需要 Halo >= 2.28.0 并安装 MCP Server 插件 1.3.0 及以上版本）
 - JDK 21
 - Node.js >= 22.12、pnpm 10
 
@@ -98,6 +99,32 @@ GET /apis/api.palette-nav.halo.run/v1alpha1/nav
 - 同一 UA 类型（移动/桌面）与 `contextPath` 的结果缓存 30 秒，保存设置后最多 30 秒生效。
 - 跨域请求由 Halo 的全局 CORS 配置处理（`/apis/**`），插件不额外设置 CORS 头。
 
+## MCP 工具（可选）
+
+插件通过 Halo 官方 [MCP Server](https://github.com/halo-dev/plugin-mcp-server) 的 `McpToolProvider` 扩展点贡献工具。`mcp-server` 是可选插件依赖（`>=1.3.0 & <2.0.0`）：未安装 MCP Server 时本插件照常安装与启用；安装并启用 MCP Server 后，工具会自动出现在「工具 → MCP 服务」的工具目录中。新贡献的工具不会自动加入已有访问密钥，需要在「MCP 服务」中新建密钥或为密钥勾选所需工具。
+
+MCP 协议名为 `palette-nav__<本地工具名>`，共 23 个工具，分三个分类：
+
+- **导航页设置**
+  - `get_nav_settings`：读取 general / appearance / search / icons 四组规范化后的设置与 `configVersion`
+  - `update_nav_settings_group`：按 `group` + `patch`（扁平 JSON Merge Patch，`null` 恢复默认值）+ `expectedVersion` 更新单组设置，保留其他分组与未知配置项
+- **导航数据**
+  - 分类：`list_nav_categories`、`create_nav_category`、`update_nav_category`、`delete_nav_category`（级联删除分类下链接）
+  - 链接：`list_nav_links`（必须指定具体分类，或 `orphaned=true` 查孤儿链接，没有「全部链接」模式）、`create_nav_link`、`update_nav_link`、`delete_nav_link`、`move_nav_links`、`copy_nav_links`
+  - 搜索引擎：`list_nav_search_engines`、`create_nav_search_engine`、`update_nav_search_engine`、`delete_nav_search_engine`
+  - 快捷导航：`list_nav_quick_links`、`create_nav_quick_link`、`update_nav_quick_link`、`delete_nav_quick_link`
+  - 排序：`reorder_nav_items`（按 `kind` + 有序 `orderedNames` + `expectedVersions` 整表按 10 递增重编号；链接按 `categoryName` 分类重排）
+- **导航页工具**
+  - `fetch_nav_link_meta`：读取目标网页名称与图标，并在页面可读时把图标转存为 Halo 附件
+  - `get_nav_stats`：读取仪表盘统计（链接数、今日/累计 PV、今日 UV、近 7 天走势）
+
+行为约定：
+
+- 更新设置、更新/删除单条实体、移动链接和重排都必须传入读取时返回的版本号（设置用 `configVersion`，实体用 `expectedVersion`；`move_nav_links` 与 `reorder_nav_items` 用 `expectedVersions` 映射覆盖每个涉及的实体）。版本过期或底层并发写入冲突返回 `VERSION_CONFLICT`，避免覆盖控制台里的并发修改。新建实体与复制链接不需要已有实体版本，排序基于服务端最新数据计算。
+- 错误码：`INVALID_ARGUMENT`、`NOT_FOUND`、`VERSION_CONFLICT`、`FORBIDDEN`、`INTERNAL`。
+- 字段校验与服务端规则一致：URL 仅允许 `http(s)` 或站内 `/` 路径（搜索模板仅 `http(s)`），图标拒绝含脚本/事件属性的 SVG，枚举值与长度超限直接报错；新建条目的排序值追加到当前末尾（最大 sort + 10），移动链接到其他分类时追加到目标分类末尾，已在目标分类的链接会跳过。移动、复制和重排会在中途失败时尽力回滚已完成的变更。
+- 访问密钥由 MCP Server 校验并按其工具白名单放行；工具权限回调再校验调用方已认证。设置写入仍限定在 `palette-nav-config`。
+
 ## 安装、升级与卸载
 
 - **安装**：控制台「插件 → 安装」，上传 `palette-nav-<version>.jar` 后启用。首次启用且四类导航数据都为空时，会导入一次内置默认数据；之后即使清空数据也不会再次导入（除非手动删除 `palette-nav-defaults-state` ConfigMap）。
@@ -134,6 +161,7 @@ GET /apis/api.palette-nav.halo.run/v1alpha1/nav
 
 ```
 src/main/java/cn/litx/palettenav/   后端
+src/main/java/cn/litx/palettenav/mcp/  可选 MCP 工具（依赖 MCP Server 插件 API，仅编译期）
 src/main/resources/templates/       前台 Thymeleaf 模板
 src/main/resources/static/nav/      前台静态资源
 ui/                                 控制台 ESM 前端

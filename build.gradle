@@ -15,6 +15,10 @@ dependencies {
     implementation platform('run.halo.tools.platform:plugin:2.27.0')
     compileOnly 'run.halo.app:api'
     compileOnly 'org.springframework:spring-webflux'
+    // Optional Halo MCP Server provider API. Compile-only on purpose: the MCP
+    // Server plugin is an optional runtime dependency, so these classes must never
+    // be packaged into the plugin JAR and the plugin must start without them.
+    compileOnly 'run.halo.mcpserver:api:1.3.0'
     // jsoup (used to sanitize the copyright HTML before rendering it with
     // th:utext) comes in transitively through run.halo.app:api, version managed by
     // the Halo platform BOM. No explicit declaration needed.
@@ -22,6 +26,8 @@ dependencies {
     testImplementation 'run.halo.app:api'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'io.projectreactor:reactor-test'
+    testCompileOnly 'run.halo.mcpserver:api:1.3.0'
+    testRuntimeOnly 'run.halo.mcpserver:api:1.3.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
